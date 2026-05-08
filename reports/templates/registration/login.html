@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Giris{% endblock %}
+
+{% block extra_css %}
+<style>
+    .login-card {
+        max-width: 440px;
+        margin: 30px auto;
+    }
+
+    .login-form {
+        display: grid;
+        gap: 12px;
+    }
+
+    .login-form label {
+        display: grid;
+        gap: 6px;
+        font-weight: bold;
+    }
+
+    .login-form input {
+        padding: 10px;
+        border: 1px solid #cfd6df;
+        border-radius: 8px;
+    }
+
+    .login-form button {
+        padding: 10px;
+        border: 1px solid #1f6feb;
+        border-radius: 8px;
+        background: #1f6feb;
+        color: #fff;
+        font-weight: bold;
+        cursor: pointer;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="card login-card">
+    <h1>Admin Giris</h1>
+    <p>Admin haritayi goruntulemek icin kullanici adi ve sifre girin.</p>
+    {% if form.errors %}
+        <div class="message">Kullanici adi veya sifre hatali.</div>
+    {% endif %}
+    <form method="post" class="login-form">
+        {% csrf_token %}
+        <label>
+            Kullanici adi
+            <input type="text" name="username" required>
+        </label>
+        <label>
+            Sifre
+            <input type="password" name="password" required>
+        </label>
+        {% if next %}
+            <input type="hidden" name="next" value="{{ next }}">
+        {% endif %}
+        <button type="submit">Giris Yap</button>
+    </form>
+</section>
+{% endblock %}

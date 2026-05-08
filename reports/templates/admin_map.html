@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Harita{% endblock %}
+
+{% block extra_css %}
+<style>
+    .admin-header {
+        margin-bottom: 14px;
+        padding: 12px 14px;
+        border: 1px solid rgba(45, 127, 249, 0.2);
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(45, 127, 249, 0.12), rgba(102, 116, 255, 0.08));
+    }
+
+    .admin-header h1 {
+        margin: 0 0 6px 0;
+    }
+
+    .admin-header p {
+        margin: 0;
+        color: #42536b;
+    }
+
+    #map {
+        width: 100%;
+        height: 60vh;
+        border-radius: 12px;
+        border: 1px solid rgba(149, 167, 201, 0.45);
+        box-shadow: 0 18px 30px rgba(23, 39, 74, 0.1);
+        margin-bottom: 14px;
+    }
+
+    .table-wrap {
+        overflow-x: auto;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        background: rgba(255, 255, 255, 0.92);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    th, td {
+        padding: 12px 10px;
+        border-bottom: 1px solid #e4e9ef;
+        text-align: left;
+        vertical-align: top;
+    }
+
+    th {
+        background: #f4f8ff;
+        color: #243957;
+    }
+
+    select, button {
+        padding: 8px;
+        border: 1px solid #cfd6df;
+        border-radius: 8px;
+    }
+
+    button {
+        background: linear-gradient(135deg, #2d7ff9 0%, #1f57d6 100%);
+        color: #fff;
+        cursor: pointer;
+        border: none;
+        transition: transform 150ms ease, box-shadow 150ms ease;
+    }
+
+    button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 8px 16px rgba(45, 127, 249, 0.25);
+    }
+
+    .danger-btn {
+        background: #d64545;
+        border-color: #d64545;
+        margin-left: 8px;
+    }
+
+    .thumb {
+        max-width: 90px;
+        border-radius: 6px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="card">
+    <div class="admin-header">
+        <h1>Admin Harita Yonetimi</h1>
+        <p>Bu ekran sadece admin icindir. Sorun durumu yalnizca buradan degistirilir.</p>
+    </div>
+    <div id="map"></div>
+</section>
+
+<section class="card table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Kategori</th>
+                <th>Aciklama</th>
+                <th>Fotograf</th>
+                <th>Durum</th>
+                <th>Islem</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in complaints %}
+                <tr>
+                    <td>{{ c.id }}</td>
+                    <td>{{ c.get_category_display }}</td>
+                    <td>{{ c.description }}</td>
+                    <td><img class="thumb" src="{{ c.image.url }}" alt="Sikayet fotografi"></td>
+                    <td>
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="complaint_id" value="{{ c.id }}">
+                            <select name="status">
+                                {% for value, label in statuses %}
+                                    <option value="{{ value }}" {% if c.status == value %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                    </td>
+                    <td>
+                            <button type="submit" name="action" value="update">Guncelle</button>
+                            <button type="submit" name="action" value="delete" class="danger-btn" onclick="return confirm('Bu sikayet silinsin mi?');">Sil</button>
+                        </form>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="6">Henuz sikayet yok.</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+{{ marker_data|json_script:"complaint-data" }}
+<script>
+    const complaints = JSON.parse(document.getElementById('complaint-data').textContent);
+    const map = L.map('map').setView([39.9208, 32.8541], 6);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    function getColor(category) {
+        if (category === "road") return "red";
+        if (category === "trash") return "green";
+        if (category === "water") return "blue";
+        if (category === "traffic") return "gold";
+        if (category === "electric") return "orange";
+        if (category === "security") return "purple";
+        return "gray";
+    }
+
+    complaints.forEach(function(c) {
+        const marker = L.circleMarker([c.lat, c.lng], {
+            color: getColor(c.category),
+            radius: 9,
+            fillOpacity: 0.9
+        }).addTo(map);
+
+        marker.bindPopup(
+            `<b>Kategori:</b> ${c.categoryLabel}<br>` +
+            `<b>Durum:</b> ${c.status}<br><br>` +
+            `${c.description}<br><br>` +
+            `<img src="${c.image}" width="220" alt="Sikayet fotografi">`
+        );
+    });
+</script>
+{% endblock %}

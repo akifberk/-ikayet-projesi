@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-grid {
+        display: grid;
+        gap: 14px;
+    }
+
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 12px;
+    }
+
+    .kpi-card {
+        border: 1px solid rgba(149, 167, 201, 0.35);
+        border-radius: 12px;
+        padding: 12px;
+        background: rgba(255, 255, 255, 0.92);
+    }
+
+    .kpi-title {
+        margin: 0;
+        color: #4f607a;
+        font-size: 13px;
+    }
+
+    .kpi-value {
+        margin: 8px 0 0 0;
+        font-size: 30px;
+        font-weight: 800;
+        color: #1e3c73;
+    }
+
+    .filter-form {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 10px;
+        align-items: end;
+    }
+
+    .filter-form label {
+        display: grid;
+        gap: 6px;
+        font-weight: 700;
+        color: #324763;
+    }
+
+    .filter-form input,
+    .filter-form select,
+    .filter-form button,
+    .clear-btn {
+        width: 100%;
+        padding: 9px 10px;
+        border: 1px solid rgba(149, 167, 201, 0.45);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.92);
+        text-decoration: none;
+        color: #1c2f4f;
+        font-size: 14px;
+    }
+
+    .filter-form button {
+        background: linear-gradient(135deg, #2d7ff9 0%, #1f57d6 100%);
+        color: #fff;
+        border: none;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .clear-btn {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .chart-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 14px;
+    }
+
+    .table-wrap {
+        overflow-x: auto;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    th, td {
+        text-align: left;
+        padding: 10px;
+        border-bottom: 1px solid #e5ebf5;
+    }
+
+    th {
+        color: #2a3d5a;
+        background: #f5f8ff;
+    }
+
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .status-pending {
+        background: #fff6da;
+        color: #886900;
+    }
+
+    .status-solved {
+        background: #e1f9e9;
+        color: #167a36;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="card dashboard-grid">
+    <h1>Admin Dashboard</h1>
+    <p>Genel durum, filtreleme ve son kayitlar bu ekranda toplandi.</p>
+
+    <div class="kpi-grid">
+        <article class="kpi-card">
+            <p class="kpi-title">Toplam Sikayet</p>
+            <p class="kpi-value">{{ total_count }}</p>
+        </article>
+        <article class="kpi-card">
+            <p class="kpi-title">Beklemede</p>
+            <p class="kpi-value">{{ pending_count }}</p>
+        </article>
+        <article class="kpi-card">
+            <p class="kpi-title">Cozuldu</p>
+            <p class="kpi-value">{{ solved_count }}</p>
+        </article>
+        <article class="kpi-card">
+            <p class="kpi-title">Filtre Sonucu</p>
+            <p class="kpi-value">{{ filtered_count }}</p>
+        </article>
+    </div>
+</section>
+
+<section class="card dashboard-grid">
+    <h2>Filtreler</h2>
+    <form method="get" class="filter-form">
+        <label>
+            Kategori
+            <select name="category">
+                <option value="all">Tum Kategoriler</option>
+                {% for value, label in category_choices %}
+                    <option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            Durum
+            <select name="status">
+                <option value="all">Tum Durumlar</option>
+                {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>
+            Aciklama Ara
+            <input type="text" name="q" value="{{ search_query }}" placeholder="Anahtar kelime">
+        </label>
+        <button type="submit">Filtrele</button>
+        <a href="{% url 'dashboard' %}" class="clear-btn">Temizle</a>
+    </form>
+</section>
+
+<section class="card chart-grid">
+    <article>
+        <h3>Kategori Dagilimi</h3>
+        <canvas id="categoryChart"></canvas>
+    </article>
+    <article>
+        <h3>Durum Dagilimi</h3>
+        <canvas id="statusChart"></canvas>
+    </article>
+</section>
+
+<section class="card table-wrap">
+    <h2>Son Sikayetler</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Kategori</th>
+                <th>Durum</th>
+                <th>Aciklama</th>
+                <th>Tarih</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for complaint in complaints %}
+                <tr>
+                    <td>{{ complaint.id }}</td>
+                    <td>{{ complaint.get_category_display }}</td>
+                    <td>
+                        <span class="status-badge {% if complaint.status == 'pending' %}status-pending{% else %}status-solved{% endif %}">
+                            {{ complaint.get_status_display }}
+                        </span>
+                    </td>
+                    <td>{{ complaint.description|truncatechars:120 }}</td>
+                    <td>{{ complaint.created_at|date:"d.m.Y H:i" }}</td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="5">Bu filtre icin kayit bulunamadi.</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+{{ category_stats|json_script:"category-stats" }}
+{{ status_stats|json_script:"status-stats" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const categoryStats = JSON.parse(document.getElementById("category-stats").textContent);
+    const statusStats = JSON.parse(document.getElementById("status-stats").textContent);
+
+    const categoryLabels = categoryStats.map(item => item.label);
+    const categoryValues = categoryStats.map(item => item.total);
+    const statusLabels = statusStats.map(item => item.label);
+    const statusValues = statusStats.map(item => item.total);
+
+    new Chart(document.getElementById("categoryChart"), {
+        type: "bar",
+        data: {
+            labels: categoryLabels,
+            datasets: [{
+                data: categoryValues,
+                backgroundColor: [
+                    "#f65a5a",
+                    "#35b66f",
+                    "#418bff",
+                    "#f3c13a",
+                    "#ff8a35",
+                    "#8d5cf6"
+                ],
+                borderRadius: 8
+            }]
+        },
+        options: {
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { precision: 0 }
+                }
+            }
+        }
+    });
+
+    new Chart(document.getElementById("statusChart"), {
+        type: "doughnut",
+        data: {
+            labels: statusLabels,
+            datasets: [{
+                data: statusValues,
+                backgroundColor: ["#f3c13a", "#35b66f"],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            plugins: {
+                legend: { position: "bottom" }
+            }
+        }
+    });
+</script>
+{% endblock %}
